@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام توصيل الشنط - خرائط جوجل</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <!-- Google Maps API (استبدل YOUR_API_KEY بمفتاح API الخاص بك) -->
+    <script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&libraries=places,geometry&language=ar&region=SA"></script>
+    <!-- SheetJS لتصدير Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <div class="title-section">
+                    <h1>
+                        <i class="fas fa-bag-shopping"></i>
+                        نظام توصيل الشنط
+                    </h1>
+                    <p class="subtitle">تتبع وتوصيل الطلبات بخرائط جوجل</p>
+                </div>
+                <div class="theme-toggle">
+                    <button id="theme-toggle-btn">
+                        <i class="fas fa-moon"></i>
+                        <span>الوضع الليلي</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <!-- قسم إضافة طلب جديد -->
+            <div class="form-section card">
+                <h2>
+                    <i class="fas fa-plus-circle"></i>
+                    إضافة طلب جديد
+                </h2>
+                <form id="order-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="client-name">
+                                <i class="fas fa-user"></i>
+                                اسم الشخص
+                            </label>
+                            <input type="text" id="client-name" required placeholder="أدخل اسم العميل">
+                        </div>
+                        <div class="form-group">
+                            <label for="bag-type">
+                                <i class="fas fa-bag-shopping"></i>
+                                نوع الشنطة
+                            </label>
+                            <select id="bag-type" required>
+                                <option value="">اختر نوع الشنطة</option>
+                                <option value="شنطة كبيرة">شنطة كبيرة</option>
+                                <option value="شنطة صغيرة">شنطة صغيرة</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="location">
+                                <i class="fas fa-map-marker-alt"></i>
+                                العنوان
+                            </label>
+                            <input type="text" id="location" placeholder="أدخل العنوان" required>
+                        </div>
+                    </div>
+
+                    <!-- قسم تحديد الموقع على خريطة جوجل -->
+                    <div class="form-row">
+                        <div class="form-group full-width">
+                            <label>
+                                <i class="fas fa-map-pin"></i>
+                                حدد موقع العميل على خريطة جوجل
+                            </label>
+                            <div class="map-instruction">
+                                <i class="fas fa-hand-pointer"></i>
+                                اضغط على الخريطة لتحديد موقع العميل أو اسحب العلامة
+                            </div>
+                            <div id="location-map-picker" style="height: 400px; border-radius: 16px; border: 2px solid var(--border-color);"></div>
+                            
+                            <div class="selected-coords" id="selected-coords">
+                                <span id="selected-lat"></span>
+                                <span id="selected-lng"></span>
+                            </div>
+                            
+                            <div class="location-actions">
+                                <button type="button" id="search-location-btn" class="btn-location">
+                                    <i class="fas fa-search"></i>
+                                    بحث عن عنوان
+                                </button>
+                                <button type="button" id="clear-location-btn" class="btn-secondary-small">
+                                    <i class="fas fa-times"></i>
+                                    إلغاء التحديد
+                                </button>
+                                <button type="button" id="current-location-btn" class="btn-secondary-small">
+                                    <i class="fas fa-location-arrow"></i>
+                                    موقعي الحالي
+                                </button>
+                            </div>
+                            
+                            <!-- حقل بحث العنوان (مربع البحث من Google) -->
+                            <div id="address-search" style="display: none; margin-top: 15px;">
+                                <div class="search-input-group">
+                                    <input type="text" id="address-input" placeholder="ابحث عن عنوان..." class="google-search-box">
+                                    <button type="button" id="perform-search-btn" class="btn-small-primary">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                                <div id="search-results" class="search-results"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="status-select">
+                                <i class="fas fa-info-circle"></i>
+                                الحالة
+                            </label>
+                            <select id="status-select" required>
+                                <option value="pending">لم يتم التسليم</option>
+                                <option value="delivered">تم التسليم</option>
+                                <option value="not-found">لم نجدها في البيت</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="notes">
+                                <i class="fas fa-sticky-note"></i>
+                                ملاحظات
+                            </label>
+                            <textarea id="notes" rows="2" placeholder="أضف أي ملاحظات إضافية..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i>
+                            حفظ الطلب
+                        </button>
+                        <button type="button" id="clear-form" class="btn btn-secondary">
+                            <i class="fas fa-broom"></i>
+                            مسح النموذج
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- قسم البحث -->
+            <div class="search-section card">
+                <div class="section-header">
+                    <h2>
+                        <i class="fas fa-search"></i>
+                        بحث في الطلبات
+                    </h2>
+                    <div class="search-box">
+                        <input type="text" id="search-input" placeholder="ابحث باسم الشخص أو العنوان أو الكود...">
+                        <button id="search-btn">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-options">
+                    <button class="filter-btn active" data-filter="all">جميع الطلبات</button>
+                    <button class="filter-btn" data-filter="pending">لم يتم التسليم</button>
+                    <button class="filter-btn" data-filter="delivered">تم التسليم</button>
+                    <button class="filter-btn" data-filter="not-found">لم نجدها في البيت</button>
+                </div>
+
+                <!-- أزرار عرض الخريطة مع التوصيل الذكي -->
+                <div class="map-filter-options">
+                    <button id="map-all-btn" class="map-filter-btn" onclick="OrderManager.showSmartMap('all')">
+                        <i class="fas fa-map-marked-alt"></i>
+                        عرض الكل + التوصيل الذكي
+                    </button>
+                    <button id="map-pending-btn" class="map-filter-btn pending" onclick="OrderManager.showSmartMap('pending')">
+                        <i class="fas fa-clock"></i>
+                        المتبقي + التوصيل الذكي
+                    </button>
+                    <button id="map-delivered-btn" class="map-filter-btn delivered" onclick="OrderManager.showSmartMap('delivered')">
+                        <i class="fas fa-check-circle"></i>
+                        المُسَلَّم + التوصيل الذكي
+                    </button>
+                    <button id="map-notfound-btn" class="map-filter-btn notfound" onclick="OrderManager.showSmartMap('not-found')">
+                        <i class="fas fa-question-circle"></i>
+                        لم نجدها + التوصيل الذكي
+                    </button>
+                </div>
+            </div>
+
+            <!-- قسم إدارة الطلبات -->
+            <div class="data-section card">
+                <div class="section-header">
+                    <h2>
+                        <i class="fas fa-list-alt"></i>
+                        إدارة الطلبات
+                    </h2>
+                    <div class="data-actions">
+                        <button id="export-excel-btn" class="btn btn-outline">
+                            <i class="fas fa-file-excel"></i>
+                            تصدير Excel
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="orders-table">
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>كود الطلب</th>
+                                <th>اسم الشخص</th>
+                                <th>نوع الشنطة</th>
+                                <th>العنوان</th>
+                                <th>الحالة</th>
+                                <th>الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-list-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <div class="footer-content">
+                <p class="designer-credit">تصميم المهندس: سيف محمد عبد الحافظ 2026</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- باقي المودالات (نفس الكود السابق) -->
+    <!-- نافذة تفاصيل الطلب -->
+    <div id="details-modal" class="modal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h2>
+                    <i class="fas fa-info-circle"></i>
+                    تفاصيل الطلب
+                </h2>
+                <span class="close-modal" title="إغلاق">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="order-code-section">
+                    <div class="order-code-label">كود الطلب</div>
+                    <div class="order-code-value" id="order-code-display"></div>
+                    <button class="btn-copy-code" onclick="OrderManager.copyOrderCode()">
+                        <i class="fas fa-copy"></i> نسخ الكود
+                    </button>
+                </div>
+                
+                <div id="order-details"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-modal">
+                    <i class="fas fa-times"></i>
+                    إغلاق
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تعديل الطلب -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>
+                    <i class="fas fa-edit"></i>
+                    تعديل الطلب
+                </h2>
+                <span class="close-modal" title="إغلاق">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="edit-order-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edit-client-name">
+                                <i class="fas fa-user"></i>
+                                اسم الشخص
+                            </label>
+                            <input type="text" id="edit-client-name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-bag-type">
+                                <i class="fas fa-bag-shopping"></i>
+                                نوع الشنطة
+                            </label>
+                            <select id="edit-bag-type" required>
+                                <option value="شنطة كبيرة">شنطة كبيرة</option>
+                                <option value="شنطة صغيرة">شنطة صغيرة</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edit-location">
+                                <i class="fas fa-map-marker-alt"></i>
+                                العنوان
+                            </label>
+                            <input type="text" id="edit-location" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edit-status-select">
+                                <i class="fas fa-info-circle"></i>
+                                الحالة
+                            </label>
+                            <select id="edit-status-select" required>
+                                <option value="pending">لم يتم التسليم</option>
+                                <option value="delivered">تم التسليم</option>
+                                <option value="not-found">لم نجدها في البيت</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-notes">
+                                <i class="fas fa-sticky-note"></i>
+                                ملاحظات
+                            </label>
+                            <textarea id="edit-notes" rows="2"></textarea>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="edit-latitude">
+                    <input type="hidden" id="edit-longitude">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="OrderManager.saveEdit()">
+                    <i class="fas fa-save"></i>
+                    حفظ التعديلات
+                </button>
+                <button class="btn btn-secondary close-modal">
+                    <i class="fas fa-times"></i>
+                    إلغاء
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد الحذف -->
+    <div id="delete-modal" class="modal">
+        <div class="modal-content small">
+            <div class="modal-header">
+                <h2>
+                    <i class="fas fa-exclamation-triangle"></i>
+                    تأكيد الحذف
+                </h2>
+                <span class="close-modal" title="إغلاق">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p>هل أنت متأكد من حذف هذا الطلب؟ لا يمكن التراجع عن هذا الإجراء.</p>
+            </div>
+            <div class="modal-footer">
+                <button id="confirm-delete" class="btn btn-danger">نعم، احذف</button>
+                <button class="btn btn-secondary close-modal">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
